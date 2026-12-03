@@ -1,0 +1,229 @@
+---
+title: "Graphs"
+format: html
+---
+
+
+Figure 1: Distribution of respondents by years in the U.S.
+
+
+```{r Figure 1}
+
+# Count respondents in chronological order
+years_counts <- table(analysis_data$years_us)
+
+years_counts <- years_counts[
+  c(
+    "15 years or more",
+    "10 to less than 15 years",
+    "5 to less than 10 years",
+    "1 to less than 5 years",
+    "Less than 1 year"
+  )
+]
+
+# Save the graph as a PNG file
+png(
+  "figures/01_years_in_us_distribution.png",
+  width = 1400,
+  height = 900,
+  res = 150
+)
+
+# Increase the left margin to make room for category labels
+par(mar = c(5, 14, 4, 3))
+
+# Create a horizontal bar plot
+bar_positions <- barplot(
+  years_counts,
+  horiz = TRUE,
+  las = 1,
+  xlim = c(0, max(years_counts) * 1.15),
+  xlab = "Number of respondents",
+  ylab = "",
+  main = "Distribution of Foreign-Born Respondents by Time in the U.S.",
+  col = "steelblue",
+  border = NA,
+  cex.names = 0.9
+)
+
+# Add the respondent counts at the end of each bar
+text(
+  x = as.numeric(years_counts),
+  y = bar_positions,
+  labels = as.numeric(years_counts),
+  pos = 4,
+  cex = 0.9
+)
+
+dev.off()
+
+# Display the graph in the Quarto document
+knitr::include_graphics("figures/01_years_in_us_distribution.png")
+
+```
+
+
+
+
+
+Figure 2: Diabetes Prevalence by Time in the U.S.
+
+```{r Figure 2}
+
+# Calculate diabetes prevalence by years in the U.S.
+diabetes_by_years <- table(
+  analysis_data$years_us,
+  analysis_data$diabetes
+)
+
+diabetes_prevalence <- 100 * diabetes_by_years[, "1"] /
+  rowSums(diabetes_by_years)
+
+# Reorder groups chronologically
+diabetes_prevalence <- diabetes_prevalence[
+  c(
+    "15 years or more",
+    "10 to less than 15 years",
+    "5 to less than 10 years",
+    "1 to less than 5 years",
+    "Less than 1 year"
+  )
+]
+
+# Save the graph
+png(
+  "figures/02_diabetes_prevalence.png",
+  width = 1400,
+  height = 900,
+  res = 150
+)
+
+# Set graph margins
+par(mar = c(5, 14, 4, 3))
+
+# Create horizontal bar plot
+bar_positions <- barplot(
+  diabetes_prevalence,
+  horiz = TRUE,
+  las = 1,
+  xlim = c(0, max(diabetes_prevalence) * 1.25),
+  xlab = "Respondents with diabetes (%)",
+  ylab = "",
+  main = "Diabetes Prevalence by Time in the U.S.",
+  col = "steelblue",
+  border = NA,
+  cex.names = 0.9
+)
+
+# Add percentages at the end of each bar
+text(
+  x = diabetes_prevalence,
+  y = bar_positions,
+  labels = paste0(round(diabetes_prevalence, 1), "%"),
+  pos = 4,
+  cex = 0.9
+)
+
+dev.off()
+
+# Display the graph in the Quarto document
+knitr::include_graphics("figures/02_diabetes_prevalence.png")
+
+
+```
+
+
+
+Figure 2. Percentage of foreign-born respondents reporting diabetes across categories of time spent in the United States.
+
+
+
+
+Figure 3
+
+```{r Figure 3}
+
+# Calculate hypertension prevalence by years in the U.S.
+hypertension_by_years <- table(
+  analysis_data$years_us,
+  analysis_data$hypertension
+)
+
+hypertension_prevalence <- 100 * hypertension_by_years[, "1"] /
+  rowSums(hypertension_by_years)
+
+# Reorder groups chronologically
+hypertension_prevalence <- hypertension_prevalence[
+  c(
+    "15 years or more",
+    "10 to less than 15 years",
+    "5 to less than 10 years",
+    "1 to less than 5 years",
+    "Less than 1 year"
+  )
+]
+
+# Save the graph
+png(
+  "figures/03_hypertension_prevalence.png",
+  width = 1400,
+  height = 900,
+  res = 150
+)
+
+# Set graph margins
+par(mar = c(5, 14, 4, 3))
+
+# Create horizontal bar plot
+bar_positions <- barplot(
+  hypertension_prevalence,
+  horiz = TRUE,
+  las = 1,
+  xlim = c(0, max(hypertension_prevalence) * 1.25),
+  xlab = "Respondents with hypertension (%)",
+  ylab = "",
+  main = "Hypertension Prevalence by Time in the U.S.",
+  col = "steelblue",
+  border = NA,
+  cex.names = 0.9
+)
+
+# Add percentages at the end of each bar
+text(
+  x = hypertension_prevalence,
+  y = bar_positions,
+  labels = paste0(round(hypertension_prevalence, 1), "%"),
+  pos = 4,
+  cex = 0.9
+)
+
+dev.off()
+
+# Display the saved graph in the Quarto document
+knitr::include_graphics("figures/03_hypertension_prevalence.png")
+
+
+```
+
+
+Figure 3. Percentage of foreign-born respondents reporting hypertension across categories of time spent in the United States.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

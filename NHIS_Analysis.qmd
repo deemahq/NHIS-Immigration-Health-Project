@@ -1,0 +1,1244 @@
+---
+title: "Time in the United States and Chronic Disease Prevalence Among Foreign-Born Adults"
+subtitle: "NHIS 2024 Data Analysis"
+author: 'Deemah Qaq'
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+
+
+## 1. Load the Data
+
+```{r}
+# Load the NHIS data
+nhis <- read.csv("data/adult24.csv", stringsAsFactors = FALSE)
+
+# Check the size of the full dataset
+dim(nhis)
+
+# Keep foreign-born adults
+immigrants <- subset(nhis, NATUSBORN_A == 2)
+
+# Check the size of the foreign-born sample
+dim(immigrants)
+
+# Examine years in the United States
+table(immigrants$YRSINUS_A, useNA = "ifany")
+```
+
+## 2. Prepare Outcome Variables
+
+```{r}
+# Start with the foreign-born sample
+analysis_data <- immigrants
+
+# Keep respondents with a known years-in-the-U.S. category
+analysis_data <- subset(analysis_data, YRSINUS_A %in% 1:5)
+
+# Diabetes: 1 = yes, 0 = no
+analysis_data$diabetes <- ifelse(
+  analysis_data$DIBEV_A == 1, 1,
+  ifelse(analysis_data$DIBEV_A == 2, 0, NA)
+)
+
+# Hypertension: 1 = yes, 0 = no
+analysis_data$hypertension <- ifelse(
+  analysis_data$HYPEV_A == 1, 1,
+  ifelse(analysis_data$HYPEV_A == 2, 0, NA)
+)
+
+# Years in the U.S. as a categorical variable
+analysis_data$years_us <- factor(
+  analysis_data$YRSINUS_A,
+  levels = 1:5,
+  labels = c(
+    "Less than 1 year",
+    "1 to less than 5 years",
+    "5 to less than 10 years",
+    "10 to less than 15 years",
+    "15 years or more"
+  )
+)
+
+# Use the largest group as the reference category
+analysis_data$years_us <- relevel(
+  analysis_data$years_us,
+  ref = "15 years or more"
+)
+
+# Check outcome counts
+table(analysis_data$diabetes, useNA = "ifany")
+table(analysis_data$hypertension, useNA = "ifany")
+
+# Check years-in-the-U.S. counts
+table(analysis_data$years_us)
+```
+
+## 3. Prepare the Candidate Predictor Variables
+
+```{r}
+# Demographic variables
+
+analysis_data$age <- analysis_data$AGEP_A
+
+analysis_data$sex <- factor(analysis_data$SEX_A)
+
+analysis_data$race_ethnicity <- factor(analysis_data$HISPALLP_A)
+
+
+# Socioeconomic variables
+
+# Education: 97 = refused, 98 = not ascertained, 99 = don't know
+analysis_data$education <- analysis_data$EDUCP_A
+analysis_data$education[
+  analysis_data$education %in% c(97, 98, 99)
+] <- NA
+analysis_data$education <- factor(analysis_data$education)
+
+# Family income relative to the poverty threshold
+analysis_data$poverty_ratio <- analysis_data$POVRATTC_A
+
+# Employment: 7 = refused, 8 = not ascertained, 9 = don't know
+analysis_data$employment <- analysis_data$EMPWRKLSW1_A
+analysis_data$employment[
+  analysis_data$employment %in% c(7, 8, 9)
+] <- NA
+analysis_data$employment <- factor(analysis_data$employment)
+
+# Citizenship: 7 = refused, 8 = not ascertained, 9 = don't know
+analysis_data$citizenship <- analysis_data$CITZNSTP_A
+analysis_data$citizenship[
+  analysis_data$citizenship %in% c(7, 8, 9)
+] <- NA
+analysis_data$citizenship <- factor(analysis_data$citizenship)
+
+# Language spoken at home: 7 = refused, 8 = not ascertained, 9 = don't know
+analysis_data$language_home <- analysis_data$LANGHM_A
+analysis_data$language_home[
+  analysis_data$language_home %in% c(7, 8, 9)
+] <- NA
+analysis_data$language_home <- factor(analysis_data$language_home)
+
+
+# Healthcare access variables
+
+# Usual place for healthcare: 7 = refused, 8 = not ascertained, 9 = don't know
+analysis_data$usual_care <- analysis_data$USUALPL_A
+analysis_data$usual_care[
+  analysis_data$usual_care %in% c(7, 8, 9)
+] <- NA
+analysis_data$usual_care <- factor(analysis_data$usual_care)
+
+# Delayed medical care due to cost: 7 = refused, 8 = not ascertained, 9 = don't know
+analysis_data$delayed_care <- analysis_data$MEDDL12M_A
+analysis_data$delayed_care[
+  analysis_data$delayed_care %in% c(7, 8, 9)
+] <- NA
+analysis_data$delayed_care <- factor(analysis_data$delayed_care)
+
+
+# Health behavior variables
+
+# Physical activity: 8 = not ascertained
+analysis_data$physical_activity <- analysis_data$PA18_05R_A
+analysis_data$physical_activity[
+  analysis_data$physical_activity == 8
+] <- NA
+analysis_data$physical_activity <- factor(analysis_data$physical_activity)
+
+# Cigarette smoking status:
+# 1 = current every day, 2 = current some day,
+# 3 = former, 4 = never, 5 and 9 = unknown
+analysis_data$smoking <- analysis_data$SMKCIGST_A
+analysis_data$smoking[
+  analysis_data$smoking %in% c(5, 9)
+] <- NA
+analysis_data$smoking <- factor(analysis_data$smoking)
+
+# Original alcohol drinking status
+# 1 = lifetime abstainer
+# 2 = former infrequent
+# 3 = former regular
+# 4 = former, unknown frequency
+# 5-9 = current drinking categories
+# 10 = unknown
+
+analysis_data$alcohol <- analysis_data$DRKSTAT_A
+
+# Remove unknown responses
+analysis_data$alcohol[
+  analysis_data$alcohol == 10
+] <- NA
+
+# Convert to a categorical variable
+analysis_data$alcohol <- factor(analysis_data$alcohol)
+
+# Check the alcohol categories
+table(analysis_data$alcohol, useNA = "ifany")
+
+# Volunteering for an organization or association:
+# 1 = yes, 2 = no, 7 = refused, 8 = not ascertained, 9 = don't know
+analysis_data$volunteer <- analysis_data$CEVOLUN1_A
+analysis_data$volunteer[
+  analysis_data$volunteer %in% c(7, 8, 9)
+] <- NA
+analysis_data$volunteer <- factor(analysis_data$volunteer)
+```
+
+## 4. Explore Candidate Variables
+
+```{r}
+# Summary of numeric variables
+summary(analysis_data[, c(
+  "age",
+  "poverty_ratio"
+)])
+
+# Frequency tables for categorical variables
+table(analysis_data$sex, useNA = "ifany")
+table(analysis_data$race_ethnicity, useNA = "ifany")
+table(analysis_data$education, useNA = "ifany")
+table(analysis_data$employment, useNA = "ifany")
+table(analysis_data$citizenship, useNA = "ifany")
+table(analysis_data$language_home, useNA = "ifany")
+table(analysis_data$usual_care, useNA = "ifany")
+table(analysis_data$delayed_care, useNA = "ifany")
+table(analysis_data$physical_activity, useNA = "ifany")
+table(analysis_data$smoking, useNA = "ifany")
+table(analysis_data$alcohol, useNA = "ifany")
+table(analysis_data$volunteer, useNA = "ifany")
+```
+
+
+
+## 5. Examine Disease Prevalence by Years in the U.S.
+
+```{r}
+# Diabetes prevalence by years in the U.S.
+diabetes_by_years <- table(
+  analysis_data$years_us,
+  analysis_data$diabetes
+)
+
+diabetes_by_years
+
+# Row proportions show the percentage with and without diabetes
+prop.table(diabetes_by_years, margin = 1)
+
+
+# Hypertension prevalence by years in the U.S.
+hypertension_by_years <- table(
+  analysis_data$years_us,
+  analysis_data$hypertension
+)
+
+hypertension_by_years
+
+# Row proportions show the percentage with and without hypertension
+prop.table(hypertension_by_years, margin = 1)
+```
+
+## 6. Examine Age and Income Across Years in the U.S.
+
+```{r}
+# Median age by years in the U.S.
+aggregate(
+  age ~ years_us,
+  data = analysis_data,
+  FUN = median,
+  na.rm = TRUE
+)
+
+# Median family income-to-poverty ratio by years in the U.S.
+aggregate(
+  poverty_ratio ~ years_us,
+  data = analysis_data,
+  FUN = median,
+  na.rm = TRUE
+)
+
+# Compare age distributions across years-in-the-U.S. groups
+kruskal.test(age ~ years_us, data = analysis_data)
+
+# Compare poverty-ratio distributions across years-in-the-U.S. groups
+kruskal.test(poverty_ratio ~ years_us, data = analysis_data)
+```
+
+## 7. Create Datasets for the Initial Models
+
+```{r}
+# List of candidate predictors
+candidate_variables <- c(
+  "years_us",
+  "age",
+  "sex",
+  "race_ethnicity",
+  "education",
+  "poverty_ratio",
+  "employment",
+  "citizenship",
+  "language_home",
+  "usual_care",
+  "delayed_care",
+  "physical_activity",
+  "smoking",
+  "alcohol",
+  "volunteer"
+)
+
+# Create the diabetes dataset using complete cases
+diabetes_data <- analysis_data[
+  complete.cases(
+    analysis_data[, c("diabetes", candidate_variables)]
+  ),
+]
+
+# Create the hypertension dataset using complete cases
+hypertension_data <- analysis_data[
+  complete.cases(
+    analysis_data[, c("hypertension", candidate_variables)]
+  ),
+]
+
+# Check the number of observations in each dataset
+dim(diabetes_data)
+dim(hypertension_data)
+
+# Check outcome counts in the modeling datasets
+table(diabetes_data$diabetes)
+table(hypertension_data$hypertension)
+```
+
+## 8. Fit the Initial Full Logistic Regression Models
+
+```{r}
+# Full diabetes logistic regression model
+diabetes_full <- glm(
+  diabetes ~ years_us + age + sex + race_ethnicity +
+    education + poverty_ratio + employment + citizenship +
+    language_home + usual_care + delayed_care +
+    physical_activity + smoking + alcohol + volunteer,
+  data = diabetes_data,
+  family = binomial
+)
+
+summary(diabetes_full)
+
+
+# Full hypertension logistic regression model
+hypertension_full <- glm(
+  hypertension ~ years_us + age + sex + race_ethnicity +
+    education + poverty_ratio + employment + citizenship +
+    language_home + usual_care + delayed_care +
+    physical_activity + smoking + alcohol + volunteer,
+  data = hypertension_data,
+  family = binomial
+)
+
+summary(hypertension_full)
+```
+
+## 9. Perform Backward Selection Using AIC
+
+```{r}
+# Backward selection for diabetes
+# Keep years_us in the model
+diabetes_selected <- step(
+  diabetes_full,
+  direction = "backward",
+  scope = list(
+    lower = ~ years_us,
+    upper = formula(diabetes_full)
+  )
+)
+
+# View the selected diabetes model
+summary(diabetes_selected)
+
+
+# Backward selection for hypertension
+# Keep years_us in the model
+hypertension_selected <- step(
+  hypertension_full,
+  direction = "backward",
+  scope = list(
+    lower = ~ years_us,
+    upper = formula(hypertension_full)
+  )
+)
+
+# View the selected hypertension model
+summary(hypertension_selected)
+```
+
+## 10. Examine the Original Alcohol Categories and Revise the Variable
+
+The initial model results showed an unstable estimate for alcohol category 4. This category represents former drinkers whose frequency of drinking was unknown. The original frequency table shows that this category contains only one respondent in the analysis sample.
+
+Because categories 2, 3, and 4 all represent former drinkers, these categories will be combined into one former-drinker category. The original `alcohol` variable will be kept unchanged so that the initial analysis and revised analysis can be compared.
+
+```{r}
+# Display the original alcohol frequencies again
+table(analysis_data$alcohol, useNA = "ifany")
+
+# Create a separate revised alcohol variable
+analysis_data$alcohol_revised <- as.character(analysis_data$alcohol)
+
+# Combine categories 2, 3, and 4 into category 2
+analysis_data$alcohol_revised[
+  analysis_data$alcohol_revised %in% c("3", "4")
+] <- "2"
+
+# Convert the revised variable to a factor
+analysis_data$alcohol_revised <- factor(
+  analysis_data$alcohol_revised
+)
+
+# Check the revised alcohol categories
+table(analysis_data$alcohol_revised, useNA = "ifany")
+```
+
+## 11. Refit Models Using the Revised Alcohol Variable
+
+```{r}
+# Create a revised list of candidate predictors
+candidate_variables_revised <- candidate_variables
+
+# Replace the original alcohol variable with the revised one
+candidate_variables_revised[
+  candidate_variables_revised == "alcohol"
+] <- "alcohol_revised"
+
+
+# Create revised diabetes modeling dataset
+diabetes_data_revised <- analysis_data[
+  complete.cases(
+    analysis_data[, c("diabetes", candidate_variables_revised)]
+  ),
+]
+
+# Create revised hypertension modeling dataset
+hypertension_data_revised <- analysis_data[
+  complete.cases(
+    analysis_data[, c("hypertension", candidate_variables_revised)]
+  ),
+]
+
+# Check the number of observations
+dim(diabetes_data_revised)
+dim(hypertension_data_revised)
+
+
+# Revised full diabetes logistic regression model
+diabetes_full_revised <- glm(
+  diabetes ~ years_us + age + sex + race_ethnicity +
+    education + poverty_ratio + employment + citizenship +
+    language_home + usual_care + delayed_care +
+    physical_activity + smoking + alcohol_revised + volunteer,
+  data = diabetes_data_revised,
+  family = binomial
+)
+
+summary(diabetes_full_revised)
+
+
+# Revised full hypertension logistic regression model
+hypertension_full_revised <- glm(
+  hypertension ~ years_us + age + sex + race_ethnicity +
+    education + poverty_ratio + employment + citizenship +
+    language_home + usual_care + delayed_care +
+    physical_activity + smoking + alcohol_revised + volunteer,
+  data = hypertension_data_revised,
+  family = binomial
+)
+
+summary(hypertension_full_revised)
+```
+
+## 12. Perform Backward Selection on the Revised Models
+
+```{r}
+# Backward selection for revised diabetes model
+diabetes_selected_revised <- step(
+  diabetes_full_revised,
+  direction = "backward",
+  scope = list(
+    lower = ~ years_us,
+    upper = formula(diabetes_full_revised)
+  )
+)
+
+# View the revised selected diabetes model
+summary(diabetes_selected_revised)
+
+
+# Backward selection for revised hypertension model
+hypertension_selected_revised <- step(
+  hypertension_full_revised,
+  direction = "backward",
+  scope = list(
+    lower = ~ years_us,
+    upper = formula(hypertension_full_revised)
+  )
+)
+
+# View the revised selected hypertension model
+summary(hypertension_selected_revised)
+```
+
+## 13. Compare the Initial and Revised Alcohol Models
+
+The original and revised models can be compared using AIC. Lower AIC indicates a better balance of model fit and model complexity. The models should also be checked to confirm that they use the same number of observations.
+
+```{r}
+# Compare AIC values for the diabetes models
+AIC(
+  diabetes_selected,
+  diabetes_selected_revised
+)
+
+# Compare AIC values for the hypertension models
+AIC(
+  hypertension_selected,
+  hypertension_selected_revised
+)
+
+# Check that the models use the same number of observations
+nobs(diabetes_selected)
+nobs(diabetes_selected_revised)
+
+nobs(hypertension_selected)
+nobs(hypertension_selected_revised)
+```
+
+## 14. Examine Race/Ethnicity Categories and Remove the Variable from the Final Models
+
+The initial model results showed very large standard errors for some race/ethnicity categories. The frequency table can be used to examine the number of observations in each category. Sparse categories can lead to unstable estimates in logistic regression.
+
+Race/ethnicity will therefore be excluded from the final models to improve model stability. This does not mean that race/ethnicity is unimportant; rather, the available sample does not provide sufficiently stable estimates for all of its categories in these models.
+
+```{r}
+# Examine the number of respondents in each race/ethnicity category
+table(analysis_data$race_ethnicity, useNA = "ifany")
+
+# Create the final list of candidate predictors
+# Race/ethnicity is excluded because of sparse categories
+
+final_candidate_variables <- c(
+  "years_us",
+  "age",
+  "sex",
+  "education",
+  "poverty_ratio",
+  "employment",
+  "citizenship",
+  "language_home",
+  "usual_care",
+  "delayed_care",
+  "physical_activity",
+  "smoking",
+  "alcohol_revised",
+  "volunteer"
+)
+```
+
+## 15. Create Datasets and Fit the Final Full Models
+
+```{r}
+# Create final diabetes dataset using complete cases
+diabetes_data_final <- analysis_data[
+  complete.cases(
+    analysis_data[, c("diabetes", final_candidate_variables)]
+  ),
+]
+
+# Create final hypertension dataset using complete cases
+hypertension_data_final <- analysis_data[
+  complete.cases(
+    analysis_data[, c("hypertension", final_candidate_variables)]
+  ),
+]
+
+# Check the number of observations in the final datasets
+dim(diabetes_data_final)
+dim(hypertension_data_final)
+
+
+# Final full diabetes logistic regression model
+diabetes_full_final <- glm(
+  diabetes ~ years_us + age + sex +
+    education + poverty_ratio + employment + citizenship +
+    language_home + usual_care + delayed_care +
+    physical_activity + smoking + alcohol_revised + volunteer,
+  data = diabetes_data_final,
+  family = binomial
+)
+
+summary(diabetes_full_final)
+
+
+# Final full hypertension logistic regression model
+hypertension_full_final <- glm(
+  hypertension ~ years_us + age + sex +
+    education + poverty_ratio + employment + citizenship +
+    language_home + usual_care + delayed_care +
+    physical_activity + smoking + alcohol_revised + volunteer,
+  data = hypertension_data_final,
+  family = binomial
+)
+
+summary(hypertension_full_final)
+```
+
+## 16. Perform Backward Selection on the Final Models
+
+```{r}
+# Backward selection for final diabetes model
+# Keep years_us in the model
+diabetes_selected_final <- step(
+  diabetes_full_final,
+  direction = "backward",
+  scope = list(
+    lower = ~ years_us,
+    upper = formula(diabetes_full_final)
+  )
+)
+
+# View the final selected diabetes model
+summary(diabetes_selected_final)
+
+
+# Backward selection for final hypertension model
+# Keep years_us in the model
+hypertension_selected_final <- step(
+  hypertension_full_final,
+  direction = "backward",
+  scope = list(
+    lower = ~ years_us,
+    upper = formula(hypertension_full_final)
+  )
+)
+
+# View the final selected hypertension model
+summary(hypertension_selected_final)
+```
+
+## 17. Compare the Full and Selected Final Models
+
+```{r}
+# Compare AIC for the final diabetes models
+AIC(
+  diabetes_full_final,
+  diabetes_selected_final
+)
+
+# Compare AIC for the final hypertension models
+AIC(
+  hypertension_full_final,
+  hypertension_selected_final
+)
+
+# Check the number of observations in the final selected models
+nobs(diabetes_selected_final)
+nobs(hypertension_selected_final)
+
+# Display the final selected model formulas
+formula(diabetes_selected_final)
+formula(hypertension_selected_final)
+```
+
+## 18. Calculate Odds Ratios and Confidence Intervals
+
+The logistic regression coefficients are expressed in log-odds. Exponentiating the coefficients gives odds ratios, which are easier to interpret. The confidence intervals are also exponentiated so that they are on the odds-ratio scale.
+
+```{r}
+# Odds ratios and confidence intervals for diabetes
+diabetes_or <- exp(coef(diabetes_selected_final))
+diabetes_ci <- exp(confint(diabetes_selected_final))
+
+diabetes_results <- cbind(
+  Odds_Ratio = diabetes_or,
+  Lower_95_CI = diabetes_ci[, 1],
+  Upper_95_CI = diabetes_ci[, 2]
+)
+
+diabetes_results
+
+
+# Odds ratios and confidence intervals for hypertension
+hypertension_or <- exp(coef(hypertension_selected_final))
+hypertension_ci <- exp(confint(hypertension_selected_final))
+
+hypertension_results <- cbind(
+  Odds_Ratio = hypertension_or,
+  Lower_95_CI = hypertension_ci[, 1],
+  Upper_95_CI = hypertension_ci[, 2]
+)
+
+hypertension_results
+```
+
+## 19. Examine the Overall Association Between Years in the U.S. and Each Outcome
+
+The individual coefficients for `years_us` compare each duration category with the reference category, which is 15 years or more. To examine whether years in the U.S. is associated with the outcome overall, compare each final model with a model that does not include `years_us`.
+
+Both models in each comparison use the same dataset and the same other predictors.
+
+```{r}
+# Diabetes model without years_us
+diabetes_without_years <- update(
+  diabetes_selected_final,
+  . ~ . - years_us
+)
+
+# Compare the diabetes models
+anova(
+  diabetes_without_years,
+  diabetes_selected_final,
+  test = "Chisq"
+)
+
+
+# Hypertension model without years_us
+hypertension_without_years <- update(
+  hypertension_selected_final,
+  . ~ . - years_us
+)
+
+# Compare the hypertension models
+anova(
+  hypertension_without_years,
+  hypertension_selected_final,
+  test = "Chisq"
+)
+```
+
+## 20. Check Model Diagnostics
+
+```{r}
+# Diagnostic plots for the final diabetes model
+png(
+  "figures/04_diabetes_diagnostics.png",
+  width = 1200,
+  height = 900,
+  res = 150
+)
+par(mfrow = c(2, 2))
+plot(diabetes_selected_final)
+par(mfrow = c(1, 1))
+
+dev.off()
+
+# Diagnostic plots for the final hypertension model
+png(
+  "figures/05_hypertension_diagnostics.png",
+  width = 1200,
+  height = 900,
+  res = 150
+)
+par(mfrow = c(2, 2))
+plot(hypertension_selected_final)
+par(mfrow = c(1, 1))
+
+dev.off()
+```
+
+## 21. Examine the Relationship Between Age and Poverty Ratio
+
+```{r}
+# Correlation between age and family income-to-poverty ratio
+cor(
+  diabetes_data_final$age,
+  diabetes_data_final$poverty_ratio,
+  use = "complete.obs"
+)
+
+# Scatterplot
+plot(
+  diabetes_data_final$age,
+  diabetes_data_final$poverty_ratio,
+  xlab = "Age",
+  ylab = "Family Income-to-Poverty Ratio",
+  main = "Age and Family Income-to-Poverty Ratio"
+)
+```
+
+## 22. Compare Logistic, Ridge, Lasso, and Elastic Net Models
+
+This section compares four approaches for each outcome: standard logistic regression, ridge logistic regression, lasso logistic regression, and elastic net logistic regression. The regularized models use the same final candidate predictors and complete-case datasets as the final analysis above.
+
+Ten-fold stratified cross-validation is used. Each observation is held out once for prediction, and the same folds are used for all four approaches within each outcome. Classification accuracy is used because it is the model-evaluation measure demonstrated in the course logistic-regression and resampling examples. A predicted probability greater than 0.5 is classified as 1 (the condition is present); otherwise, it is classified as 0.
+
+For the ridge, lasso, and elastic net models, `cv.glmnet()` uses `type.measure = "class"`, which selects the penalty parameter based on classification error. Accuracy is calculated as one minus the classification error. Because accuracy can be misleading when one outcome category is much more common than the other, the confusion matrices and majority-class baseline are also examined.
+
+```{r}
+# Install glmnet once if it is not already installed:
+# install.packages("glmnet")
+
+library(glmnet)
+
+# Use 10 folds for cross-validation
+number_folds <- 10
+
+# Create stratified folds so each fold has a similar balance
+# of respondents with and without the outcome
+make_stratified_folds <- function(y, k = 10) {
+  fold_id <- integer(length(y))
+
+  for (outcome_value in sort(unique(y))) {
+    row_numbers <- which(y == outcome_value)
+
+    fold_id[row_numbers] <- sample(
+      rep(seq_len(k), length.out = length(row_numbers))
+    )
+  }
+
+  fold_id
+}
+
+# Create the predictor matrix and outcome vector
+prepare_model_data <- function(data, outcome_name, predictor_names) {
+  model_formula <- reformulate(predictor_names)
+
+  x <- model.matrix(
+    model_formula,
+    data = data
+  )
+
+  # Remove the intercept because glmnet and glm add their own intercepts
+  x <- x[, colnames(x) != "(Intercept)", drop = FALSE]
+
+  # Use safe column names for the standard logistic regression model
+  colnames(x) <- make.names(colnames(x), unique = TRUE)
+
+  y <- as.numeric(as.character(data[[outcome_name]]))
+
+  if (!all(y %in% c(0, 1))) {
+    stop("The outcome must be coded 0 = No and 1 = Yes.")
+  }
+
+  list(x = x, y = y)
+}
+
+# Prepare the two outcome datasets using the final candidate predictors
+diabetes_model_data <- prepare_model_data(
+  diabetes_data_final,
+  "diabetes",
+  final_candidate_variables
+)
+
+hypertension_model_data <- prepare_model_data(
+  hypertension_data_final,
+  "hypertension",
+  final_candidate_variables
+)
+
+# Create the same folds for all model types within each outcome
+set.seed(408)
+diabetes_fold_id <- make_stratified_folds(
+  diabetes_model_data$y,
+  number_folds
+)
+
+set.seed(409)
+hypertension_fold_id <- make_stratified_folds(
+  hypertension_model_data$y,
+  number_folds
+)
+
+# Check the number of observations and predictors
+dim(diabetes_model_data$x)
+dim(hypertension_model_data$x)
+
+# Check outcome counts within the folds
+table(diabetes_fold_id, diabetes_model_data$y)
+table(hypertension_fold_id, hypertension_model_data$y)
+```
+
+### 22.1 Cross-Validate the Standard Logistic Regression Models
+
+The standard logistic regression model is included as a comparison with the regularized methods. Each fold is held out once, the model is fitted using the other nine folds, and predictions are made for the held-out fold. The predictions from all ten held-out folds are then combined to calculate accuracy.
+
+```{r}
+# Cross-validation for a standard logistic regression model
+cross_validate_logistic <- function(x, y, fold_id) {
+  predicted_values <- rep(NA, length(y))
+
+  for (fold in sort(unique(fold_id))) {
+    training_rows <- which(fold_id != fold)
+    testing_rows <- which(fold_id == fold)
+
+    training_data <- as.data.frame(x[training_rows, , drop = FALSE])
+    testing_data <- as.data.frame(x[testing_rows, , drop = FALSE])
+
+    training_data$outcome <- y[training_rows]
+
+    model <- glm(
+      outcome ~ .,
+      data = training_data,
+      family = binomial
+    )
+
+    predicted_values[testing_rows] <- predict(
+      model,
+      newdata = testing_data,
+      type = "response"
+    )
+  }
+
+  predicted_class <- ifelse(predicted_values > 0.5, 1, 0)
+
+  confusion_matrix <- table(
+    Actual = factor(y, levels = c(0, 1)),
+    Predicted = factor(predicted_class, levels = c(0, 1))
+  )
+
+  accuracy <- sum(diag(confusion_matrix)) / sum(confusion_matrix)
+
+  list(
+    predictions = predicted_values,
+    predicted_class = predicted_class,
+    confusion_matrix = confusion_matrix,
+    accuracy = accuracy
+  )
+}
+
+# Cross-validated standard logistic regression for each outcome
+set.seed(408)
+diabetes_logistic_cv <- cross_validate_logistic(
+  diabetes_model_data$x,
+  diabetes_model_data$y,
+  diabetes_fold_id
+)
+
+set.seed(409)
+hypertension_logistic_cv <- cross_validate_logistic(
+  hypertension_model_data$x,
+  hypertension_model_data$y,
+  hypertension_fold_id
+)
+
+# Display accuracy and confusion matrices
+diabetes_logistic_cv$accuracy
+diabetes_logistic_cv$confusion_matrix
+
+hypertension_logistic_cv$accuracy
+hypertension_logistic_cv$confusion_matrix
+```
+
+### 22.2 Fit Ridge, Lasso, and Elastic Net for Diabetes
+
+Ridge regression uses `alpha = 0`, and lasso uses `alpha = 1`. Elastic net combines the two methods, so several alpha values between 0 and 1 are tested. Cross-validation selects the penalty parameter, lambda, for each model. For elastic net, the alpha value is selected based on the highest cross-validated accuracy among the values tested.
+
+```{r}
+# Ridge logistic regression
+set.seed(408)
+diabetes_ridge_cv <- cv.glmnet(
+  x = diabetes_model_data$x,
+  y = diabetes_model_data$y,
+  family = "binomial",
+  alpha = 0,
+  foldid = diabetes_fold_id,
+  type.measure = "class",
+  standardize = TRUE
+)
+
+# Lasso logistic regression
+set.seed(408)
+diabetes_lasso_cv <- cv.glmnet(
+  x = diabetes_model_data$x,
+  y = diabetes_model_data$y,
+  family = "binomial",
+  alpha = 1,
+  foldid = diabetes_fold_id,
+  type.measure = "class",
+  standardize = TRUE
+)
+
+# Test several alpha values for elastic net
+alpha_values <- seq(0.1, 0.9, by = 0.1)
+diabetes_elastic_net_results <- vector("list", length(alpha_values))
+diabetes_elastic_net_accuracy <- numeric(length(alpha_values))
+
+for (i in seq_along(alpha_values)) {
+  set.seed(408)
+
+  diabetes_elastic_net_results[[i]] <- cv.glmnet(
+    x = diabetes_model_data$x,
+    y = diabetes_model_data$y,
+    family = "binomial",
+    alpha = alpha_values[i],
+    foldid = diabetes_fold_id,
+    type.measure = "class",
+    standardize = TRUE
+  )
+
+  diabetes_elastic_net_accuracy[i] <- 1 - min(
+    diabetes_elastic_net_results[[i]]$cvm,
+    na.rm = TRUE
+  )
+}
+
+# Select the alpha value with the highest cross-validated accuracy
+diabetes_best_alpha_index <- which.max(diabetes_elastic_net_accuracy)
+diabetes_best_alpha <- alpha_values[diabetes_best_alpha_index]
+diabetes_elastic_net_cv <- diabetes_elastic_net_results[[
+  diabetes_best_alpha_index
+]]
+
+diabetes_best_alpha
+
+# Plot the cross-validation results. Keep the default coefficient-count labels.
+# Leave titles off the graph area so they do not overlap the labels.
+plot(diabetes_ridge_cv)
+plot(diabetes_lasso_cv)
+plot(diabetes_elastic_net_cv)
+
+
+# Save Plots
+
+# Save diabetes ridge cross-validation plot
+png("figures/06_diabetes_ridge_cv.png",
+    width = 1200, height = 900, res = 150)
+plot(diabetes_ridge_cv)
+dev.off()
+
+# Save diabetes lasso cross-validation plot
+png("figures/07_diabetes_lasso_cv.png",
+    width = 1200, height = 900, res = 150)
+plot(diabetes_lasso_cv)
+dev.off()
+
+# Save diabetes elastic net cross-validation plot
+png("figures/08_diabetes_elastic_net_cv.png",
+    width = 1200, height = 900, res = 150)
+plot(diabetes_elastic_net_cv)
+dev.off()
+
+
+```
+
+### 22.3 Fit Ridge, Lasso, and Elastic Net for Hypertension
+
+```{r}
+# Ridge logistic regression
+set.seed(409)
+hypertension_ridge_cv <- cv.glmnet(
+  x = hypertension_model_data$x,
+  y = hypertension_model_data$y,
+  family = "binomial",
+  alpha = 0,
+  foldid = hypertension_fold_id,
+  type.measure = "class",
+  standardize = TRUE
+)
+
+# Lasso logistic regression
+set.seed(409)
+hypertension_lasso_cv <- cv.glmnet(
+  x = hypertension_model_data$x,
+  y = hypertension_model_data$y,
+  family = "binomial",
+  alpha = 1,
+  foldid = hypertension_fold_id,
+  type.measure = "class",
+  standardize = TRUE
+)
+
+# Test several alpha values for elastic net
+hypertension_elastic_net_results <- vector("list", length(alpha_values))
+hypertension_elastic_net_accuracy <- numeric(length(alpha_values))
+
+for (i in seq_along(alpha_values)) {
+  set.seed(409)
+
+  hypertension_elastic_net_results[[i]] <- cv.glmnet(
+    x = hypertension_model_data$x,
+    y = hypertension_model_data$y,
+    family = "binomial",
+    alpha = alpha_values[i],
+    foldid = hypertension_fold_id,
+    type.measure = "class",
+    standardize = TRUE
+  )
+
+  hypertension_elastic_net_accuracy[i] <- 1 - min(
+    hypertension_elastic_net_results[[i]]$cvm,
+    na.rm = TRUE
+  )
+}
+
+# Select the alpha value with the highest cross-validated accuracy
+hypertension_best_alpha_index <- which.max(hypertension_elastic_net_accuracy)
+hypertension_best_alpha <- alpha_values[hypertension_best_alpha_index]
+hypertension_elastic_net_cv <- hypertension_elastic_net_results[[
+  hypertension_best_alpha_index
+]]
+
+hypertension_best_alpha
+
+# Plot the cross-validation results. Keep the default coefficient-count labels.
+# Leave titles off the graph area so they do not overlap the labels.
+plot(hypertension_ridge_cv)
+plot(hypertension_lasso_cv)
+plot(hypertension_elastic_net_cv)
+
+
+# Save Plots
+
+# Save hypertension ridge cross-validation plot
+png("figures/09_hypertension_ridge_cv.png",
+    width = 1200, height = 900, res = 150)
+plot(hypertension_ridge_cv)
+dev.off()
+
+# Save hypertension lasso cross-validation plot
+png("figures/10_hypertension_lasso_cv.png",
+    width = 1200, height = 900, res = 150)
+plot(hypertension_lasso_cv)
+dev.off()
+
+# Save hypertension elastic net cross-validation plot
+png("figures/11_hypertension_elastic_net_cv.png",
+    width = 1200, height = 900, res = 150)
+plot(hypertension_elastic_net_cv)
+dev.off()
+
+
+```
+
+### 22.4 Compare Cross-Validated Model Performance
+
+The following tables compare the cross-validated accuracy of the standard logistic, ridge, lasso, and elastic net models. For the regularized models, `cv.glmnet()` reports classification error in `cvm` when `type.measure = "class"`. Therefore, one minus the minimum classification error is reported as cross-validated accuracy.
+
+```{r}
+# Convert the minimum cross-validated classification error to accuracy
+get_glmnet_accuracy <- function(model) {
+  1 - min(model$cvm, na.rm = TRUE)
+}
+
+# Diabetes model comparison
+diabetes_model_comparison <- data.frame(
+  Model = c("Standard Logistic", "Ridge", "Lasso", "Elastic Net"),
+  Alpha = c(NA, 0, 1, diabetes_best_alpha),
+  Cross_Validated_Accuracy = c(
+    diabetes_logistic_cv$accuracy,
+    get_glmnet_accuracy(diabetes_ridge_cv),
+    get_glmnet_accuracy(diabetes_lasso_cv),
+    get_glmnet_accuracy(diabetes_elastic_net_cv)
+  )
+)
+
+diabetes_model_comparison
+
+# Hypertension model comparison
+hypertension_model_comparison <- data.frame(
+  Model = c("Standard Logistic", "Ridge", "Lasso", "Elastic Net"),
+  Alpha = c(NA, 0, 1, hypertension_best_alpha),
+  Cross_Validated_Accuracy = c(
+    hypertension_logistic_cv$accuracy,
+    get_glmnet_accuracy(hypertension_ridge_cv),
+    get_glmnet_accuracy(hypertension_lasso_cv),
+    get_glmnet_accuracy(hypertension_elastic_net_cv)
+  )
+)
+
+hypertension_model_comparison
+```
+
+### 22.5 Examine Which Predictors Are Retained
+
+Ridge regression generally keeps all predictors but shrinks their coefficients toward zero. Lasso and elastic net can set some coefficients exactly to zero. The following tables show the coefficients at the selected lambda. For ridge, the coefficients are shown to compare their size; for lasso and elastic net, the `Retained` column identifies coefficients that are not zero.
+
+```{r}
+# Extract coefficients at the lambda with the lowest cross-validated error
+get_glmnet_coefficients <- function(model) {
+  coefficient_matrix <- as.matrix(
+    coef(model, s = "lambda.min")
+  )
+
+  coefficient_table <- data.frame(
+    Variable = rownames(coefficient_matrix),
+    Coefficient = as.numeric(coefficient_matrix[, 1])
+  )
+
+  coefficient_table <- subset(
+    coefficient_table,
+    Variable != "(Intercept)"
+  )
+
+  coefficient_table$Retained <- coefficient_table$Coefficient != 0
+
+  coefficient_table
+}
+
+# Diabetes coefficients
+diabetes_ridge_coefficients <- get_glmnet_coefficients(diabetes_ridge_cv)
+diabetes_lasso_coefficients <- get_glmnet_coefficients(diabetes_lasso_cv)
+diabetes_elastic_net_coefficients <- get_glmnet_coefficients(
+  diabetes_elastic_net_cv
+)
+
+diabetes_ridge_coefficients
+diabetes_lasso_coefficients
+diabetes_elastic_net_coefficients
+
+# Hypertension coefficients
+hypertension_ridge_coefficients <- get_glmnet_coefficients(
+  hypertension_ridge_cv
+)
+
+hypertension_lasso_coefficients <- get_glmnet_coefficients(
+  hypertension_lasso_cv
+)
+
+hypertension_elastic_net_coefficients <- get_glmnet_coefficients(
+  hypertension_elastic_net_cv
+)
+
+hypertension_ridge_coefficients
+hypertension_lasso_coefficients
+hypertension_elastic_net_coefficients
+```
+
+### 22.6 Compare with the Existing Backward-AIC Models
+
+The backward-AIC models from Section 16 remain part of the analysis and provide a comparison with the regularized approaches. Their AIC values describe model fit and complexity on the complete-case datasets. The cross-validated accuracy tables above provide the comparison of predictive performance for the four approaches fitted in this section. AIC and cross-validated accuracy measure different things and should not be compared numerically.
+
+```{r}
+# AIC for the existing backward-selected models
+AIC(diabetes_selected_final)
+AIC(hypertension_selected_final)
+
+# Show the predictors retained by backward AIC
+formula(diabetes_selected_final)
+formula(hypertension_selected_final)
+```
+
+### 22.7 Compare Accuracy with a Majority-Class Baseline
+
+Accuracy can be misleading when one outcome category is much more common than the other. The majority-class baseline shows the accuracy that would be obtained by always predicting the most common outcome category. The model confusion matrices should also be reviewed to see how well each model identifies respondents who actually have the condition.
+
+```{r}
+# Calculate the accuracy of always predicting the most common outcome
+majority_class_accuracy <- function(y) {
+  max(table(y)) / length(y)
+}
+
+diabetes_baseline_accuracy <- majority_class_accuracy(
+  diabetes_model_data$y
+)
+
+hypertension_baseline_accuracy <- majority_class_accuracy(
+  hypertension_model_data$y
+)
+
+diabetes_baseline_accuracy
+hypertension_baseline_accuracy
+
+# Compare the standard logistic regression confusion matrices
+diabetes_logistic_cv$confusion_matrix
+hypertension_logistic_cv$confusion_matrix
+```
