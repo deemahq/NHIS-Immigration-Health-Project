@@ -21,8 +21,6 @@ Download and extract the ZIP file. Place the resulting `adult24.csv` file inside
 
 - `NHIS_Analysis.qmd` – Quarto source file containing the data preparation, analysis, and models.
 - `Project_Report.pdf` – Final project report.
-- `figures/` – Diagnostic plots and cross-validation plots generated during the analysis.
-- `data/` – Folder for the downloaded NHIS dataset (not included in this repository).
 
 ## Methods
 
