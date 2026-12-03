@@ -21,6 +21,7 @@ Download and extract the ZIP file. Place the resulting `adult24.csv` file inside
 
 - `NHIS_Analysis.qmd` – Quarto source file containing the data preparation, analysis, and models.
 - `Project_Report.pdf` – Final project report.
+- `Graphs.qmd` - Graphs of Distribution of Respondents
 
 ## Methods
 
