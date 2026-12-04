@@ -27,17 +27,6 @@ Download and extract the ZIP file. Place the resulting `adult24.csv` file inside
 
 The analysis includes descriptive statistics, visualizations, logistic regression, model selection using AIC, and penalized logistic regression methods (ridge, lasso, and elastic net).
 
-## Reproducing the Analysis
-
-To reproduce the analysis:
-
-1. Download and extract the 2024 NHIS Sample Adult CSV dataset using the link above.
-2. Place `adult24.csv` inside the project's `data` folder.
-3. Open `NHIS_Analysis.qmd` in RStudio.
-4. Install any required R packages if they are not already installed.
-5. Render the Quarto document.
-
-The analysis uses the relative file path `data/adult24.csv` to load the dataset.
 
 ## Data Source
 
