@@ -187,6 +187,114 @@ analysis_data$volunteer[
 analysis_data$volunteer <- factor(analysis_data$volunteer)
 ```
 
+
+## 3A. Label Categorical Predictors for Clearer Model Tables
+
+The following factor labels use the 2024 NHIS Sample Adult codebook. This does not change the underlying categories; it makes regression output easier to interpret. The first factor level is the reference category unless a different reference is explicitly specified.
+
+```{r}
+# Sex: 1 = male, 2 = female
+analysis_data$sex <- factor(
+  as.character(analysis_data$sex),
+  levels = c("1", "2"),
+  labels = c("Male", "Female")
+)
+
+# Education categories from the NHIS codebook
+analysis_data$education <- factor(
+  as.character(analysis_data$education),
+  levels = as.character(1:10),
+  labels = c(
+    "Grade 1-11",
+    "12th grade, no diploma",
+    "GED or equivalent",
+    "High school graduate",
+    "Some college, no degree",
+    "Associate degree, occupational/technical/vocational",
+    "Associate degree, academic",
+    "Bachelor's degree",
+    "Master's degree",
+    "Professional or doctoral degree"
+  )
+)
+
+# Worked last week: 1 = yes, 2 = no
+analysis_data$employment <- factor(
+  as.character(analysis_data$employment),
+  levels = c("1", "2"),
+  labels = c("Worked last week", "Did not work last week")
+)
+
+# Citizenship status: 1 = U.S. citizen, 2 = not a U.S. citizen
+analysis_data$citizenship <- factor(
+  as.character(analysis_data$citizenship),
+  levels = c("1", "2"),
+  labels = c("U.S. citizen", "Not a U.S. citizen")
+)
+
+# Language spoken at home: 1 = yes, 2 = no
+analysis_data$language_home <- factor(
+  as.character(analysis_data$language_home),
+  levels = c("1", "2"),
+  labels = c("Speaks another language at home", "Does not speak another language at home")
+)
+
+# Usual place for care: 1 = yes, 2 = no, 3 = more than one place
+analysis_data$usual_care <- factor(
+  as.character(analysis_data$usual_care),
+  levels = c("1", "2", "3"),
+  labels = c("One usual place for care", "No usual place for care", "More than one usual place")
+)
+
+# Delayed medical care due to cost: 1 = yes, 2 = no
+analysis_data$delayed_care <- factor(
+  as.character(analysis_data$delayed_care),
+  levels = c("1", "2"),
+  labels = c("Delayed care due to cost", "Did not delay care due to cost")
+)
+
+# Physical activity guideline categories
+analysis_data$physical_activity <- factor(
+  as.character(analysis_data$physical_activity),
+  levels = c("1", "2", "3", "4"),
+  labels = c(
+    "Met neither activity guideline",
+    "Met strengthening guideline only",
+    "Met aerobic guideline only",
+    "Met both activity guidelines"
+  )
+)
+
+# Cigarette smoking status
+analysis_data$smoking <- factor(
+  as.character(analysis_data$smoking),
+  levels = c("1", "2", "3", "4"),
+  labels = c(
+    "Current every-day smoker",
+    "Current some-day smoker",
+    "Former smoker",
+    "Never smoker"
+  )
+)
+
+# Volunteering: 1 = yes, 2 = no
+analysis_data$volunteer <- factor(
+  as.character(analysis_data$volunteer),
+  levels = c("1", "2"),
+  labels = c("Volunteered in past 12 months", "Did not volunteer")
+)
+
+# Check the factor levels and confirm the intended reference categories
+lapply(
+  analysis_data[, c(
+    "sex", "education", "employment", "citizenship",
+    "usual_care", "delayed_care", "physical_activity",
+    "smoking", "volunteer"
+  )],
+  levels
+)
+```
+
 ## 4. Explore Candidate Variables
 
 ```{r}
@@ -397,6 +505,26 @@ analysis_data$alcohol_revised <- factor(
 )
 
 # Check the revised alcohol categories
+table(analysis_data$alcohol_revised, useNA = "ifany")
+```
+
+
+```{r}
+# Apply descriptive labels after the revised alcohol variable has been created
+analysis_data$alcohol_revised <- factor(
+  as.character(analysis_data$alcohol_revised),
+  levels = c("1", "2", "5", "6", "7", "8", "9"),
+  labels = c(
+    "Lifetime abstainer",
+    "Former drinker",
+    "Current infrequent drinker",
+    "Current light drinker",
+    "Current moderate drinker",
+    "Current heavier drinker",
+    "Current drinker, level unknown"
+  )
+)
+
 table(analysis_data$alcohol_revised, useNA = "ifany")
 ```
 
@@ -625,6 +753,110 @@ hypertension_selected_final <- step(
 summary(hypertension_selected_final)
 ```
 
+## 16A. Review Predictors Removed by Backward Selection
+
+Backward AIC selection is used to identify a parsimonious model, but it is not the only consideration when deciding which predictors to retain. The full models are reviewed with likelihood-ratio tests for each predictor. For categorical variables, this tests the variable as a whole rather than judging it from one category coefficient.
+
+The following code identifies predictors that were removed by backward selection but had an overall p-value below 0.05 in the full model. These predictors are added back to create reviewed models. The full, backward-selected, and reviewed models are then compared using AIC. The final decision should consider the research question, the predictor's role as a potential confounder, the term-level p-value, and AIC rather than statistical significance alone.
+
+```{r}
+# Overall likelihood-ratio tests for terms in the full models
+diabetes_full_term_tests <- drop1(diabetes_full_final, test = "Chisq")
+hypertension_full_term_tests <- drop1(hypertension_full_final, test = "Chisq")
+
+diabetes_full_term_tests
+hypertension_full_term_tests
+
+# Terms retained by backward AIC
+diabetes_stepwise_terms <- attr(terms(diabetes_selected_final), "term.labels")
+hypertension_stepwise_terms <- attr(terms(hypertension_selected_final), "term.labels")
+
+# Terms significant overall in the full models
+diabetes_significant_terms <- rownames(diabetes_full_term_tests)[
+  !is.na(diabetes_full_term_tests$`Pr(>Chi)`) &
+    diabetes_full_term_tests$`Pr(>Chi)` < 0.05
+]
+
+hypertension_significant_terms <- rownames(hypertension_full_term_tests)[
+  !is.na(hypertension_full_term_tests$`Pr(>Chi)`) &
+    hypertension_full_term_tests$`Pr(>Chi)` < 0.05
+]
+
+# Significant terms removed by backward selection
+diabetes_terms_to_review <- setdiff(
+  diabetes_significant_terms,
+  diabetes_stepwise_terms
+)
+
+hypertension_terms_to_review <- setdiff(
+  hypertension_significant_terms,
+  hypertension_stepwise_terms
+)
+
+diabetes_terms_to_review
+hypertension_terms_to_review
+
+# Add the identified terms back to the backward-selected models
+diabetes_reviewed_terms <- unique(c(
+  diabetes_stepwise_terms,
+  diabetes_terms_to_review,
+  "years_us"
+))
+
+hypertension_reviewed_terms <- unique(c(
+  hypertension_stepwise_terms,
+  hypertension_terms_to_review,
+  "years_us"
+))
+
+diabetes_reviewed_formula <- reformulate(
+  diabetes_reviewed_terms,
+  response = "diabetes"
+)
+
+hypertension_reviewed_formula <- reformulate(
+  hypertension_reviewed_terms,
+  response = "hypertension"
+)
+
+diabetes_reviewed_final <- glm(
+  diabetes_reviewed_formula,
+  data = diabetes_data_final,
+  family = binomial
+)
+
+hypertension_reviewed_final <- glm(
+  hypertension_reviewed_formula,
+  data = hypertension_data_final,
+  family = binomial
+)
+
+summary(diabetes_reviewed_final)
+summary(hypertension_reviewed_final)
+
+# Compare full, backward-selected, and reviewed models using AIC
+AIC(
+  diabetes_full_final,
+  diabetes_selected_final,
+  diabetes_reviewed_final
+)
+
+AIC(
+  hypertension_full_final,
+  hypertension_selected_final,
+  hypertension_reviewed_final
+)
+
+# Confirm that each model comparison uses the same sample size
+nobs(diabetes_full_final)
+nobs(diabetes_selected_final)
+nobs(diabetes_reviewed_final)
+
+nobs(hypertension_full_final)
+nobs(hypertension_selected_final)
+nobs(hypertension_reviewed_final)
+```
+
 ## 17. Compare the Full and Selected Final Models
 
 ```{r}
@@ -655,8 +887,8 @@ The logistic regression coefficients are expressed in log-odds. Exponentiating t
 
 ```{r}
 # Odds ratios and confidence intervals for diabetes
-diabetes_or <- exp(coef(diabetes_selected_final))
-diabetes_ci <- exp(confint(diabetes_selected_final))
+diabetes_or <- exp(coef(diabetes_reviewed_final))
+diabetes_ci <- exp(confint(diabetes_reviewed_final))
 
 diabetes_results <- cbind(
   Odds_Ratio = diabetes_or,
@@ -668,8 +900,8 @@ diabetes_results
 
 
 # Odds ratios and confidence intervals for hypertension
-hypertension_or <- exp(coef(hypertension_selected_final))
-hypertension_ci <- exp(confint(hypertension_selected_final))
+hypertension_or <- exp(coef(hypertension_reviewed_final))
+hypertension_ci <- exp(confint(hypertension_reviewed_final))
 
 hypertension_results <- cbind(
   Odds_Ratio = hypertension_or,
@@ -689,30 +921,139 @@ Both models in each comparison use the same dataset and the same other predictor
 ```{r}
 # Diabetes model without years_us
 diabetes_without_years <- update(
-  diabetes_selected_final,
+  diabetes_reviewed_final,
   . ~ . - years_us
 )
 
 # Compare the diabetes models
 anova(
   diabetes_without_years,
-  diabetes_selected_final,
+  diabetes_reviewed_final,
   test = "Chisq"
 )
 
 
 # Hypertension model without years_us
 hypertension_without_years <- update(
-  hypertension_selected_final,
+  hypertension_reviewed_final,
   . ~ . - years_us
 )
 
 # Compare the hypertension models
 anova(
   hypertension_without_years,
-  hypertension_selected_final,
+  hypertension_reviewed_final,
   test = "Chisq"
 )
+```
+
+
+## 19A. Report Model Fit and P-Values
+
+The overall model likelihood-ratio test compares the final model with an intercept-only model. It evaluates whether the predictors, considered together, improve fit relative to a model with no explanatory variables. The likelihood-ratio test for years in the U.S. evaluates whether duration contributes to the model after adjustment for the other retained predictors.
+
+The coefficient tables follow the presentation used in the Vanderbilt study by reporting the logit coefficient, odds ratio, 95% confidence interval, and p-value. For categorical predictors, each coefficient compares one category with the factor's reference category. The overall term tests above should also be reviewed because a categorical predictor can have several coefficient-level p-values.
+
+```{r}
+# Overall likelihood-ratio tests: final model versus intercept-only model
+diabetes_null_model <- glm(
+  diabetes ~ 1,
+  data = diabetes_data_final,
+  family = binomial
+)
+
+hypertension_null_model <- glm(
+  hypertension ~ 1,
+  data = hypertension_data_final,
+  family = binomial
+)
+
+diabetes_model_lrt <- anova(
+  diabetes_null_model,
+  diabetes_reviewed_final,
+  test = "Chisq"
+)
+
+hypertension_model_lrt <- anova(
+  hypertension_null_model,
+  hypertension_reviewed_final,
+  test = "Chisq"
+)
+
+diabetes_model_lrt
+hypertension_model_lrt
+
+# Extract coefficient estimates, odds ratios, confidence intervals, and p-values
+make_logistic_results <- function(model) {
+  coefficient_table <- summary(model)$coefficients
+  confidence_intervals <- suppressMessages(confint(model))
+
+  results <- data.frame(
+    Predictor = rownames(coefficient_table),
+    Logit_Coefficient = coefficient_table[, "Estimate"],
+    Standard_Error = coefficient_table[, "Std. Error"],
+    Odds_Ratio = exp(coefficient_table[, "Estimate"]),
+    Lower_95_CI = exp(confidence_intervals[, 1]),
+    Upper_95_CI = exp(confidence_intervals[, 2]),
+    P_Value = coefficient_table[, "Pr(>|z|)"],
+    row.names = NULL
+  )
+
+  results <- results[results$Predictor != "(Intercept)", ]
+  results
+}
+
+diabetes_logistic_results <- make_logistic_results(diabetes_reviewed_final)
+hypertension_logistic_results <- make_logistic_results(hypertension_reviewed_final)
+
+diabetes_logistic_results
+hypertension_logistic_results
+
+# Display reference categories for all factors used in the final models
+lapply(diabetes_data_final[, sapply(diabetes_data_final, is.factor), drop = FALSE], levels)
+lapply(hypertension_data_final[, sapply(hypertension_data_final, is.factor), drop = FALSE], levels)
+
+# Overall likelihood-ratio p-values for each predictor in the reviewed models
+diabetes_term_tests_final <- drop1(
+  diabetes_reviewed_final,
+  test = "Chisq"
+)
+
+hypertension_term_tests_final <- drop1(
+  hypertension_reviewed_final,
+  test = "Chisq"
+)
+
+diabetes_term_tests_final
+hypertension_term_tests_final
+
+# Compact model-fit summary for reporting
+model_fit_summary <- function(model, null_model) {
+  likelihood_ratio <- anova(null_model, model, test = "Chisq")
+
+  data.frame(
+    N = nobs(model),
+    Null_Deviance = model$null.deviance,
+    Residual_Deviance = model$deviance,
+    AIC = AIC(model),
+    LR_Chi_Square = likelihood_ratio$Deviance[2],
+    LR_Degrees_Freedom = likelihood_ratio$Df[2],
+    LR_P_Value = likelihood_ratio$`Pr(>Chi)`[2]
+  )
+}
+
+diabetes_model_fit <- model_fit_summary(
+  diabetes_reviewed_final,
+  diabetes_null_model
+)
+
+hypertension_model_fit <- model_fit_summary(
+  hypertension_reviewed_final,
+  hypertension_null_model
+)
+
+diabetes_model_fit
+hypertension_model_fit
 ```
 
 ## 20. Check Model Diagnostics
@@ -726,7 +1067,7 @@ png(
   res = 150
 )
 par(mfrow = c(2, 2))
-plot(diabetes_selected_final)
+plot(diabetes_reviewed_final)
 par(mfrow = c(1, 1))
 
 dev.off()
@@ -739,7 +1080,7 @@ png(
   res = 150
 )
 par(mfrow = c(2, 2))
-plot(hypertension_selected_final)
+plot(hypertension_reviewed_final)
 par(mfrow = c(1, 1))
 
 dev.off()
@@ -1242,3 +1583,32 @@ hypertension_baseline_accuracy
 diabetes_logistic_cv$confusion_matrix
 hypertension_logistic_cv$confusion_matrix
 ```
+
+
+
+### 22.8 Report Selected Lambda Values
+
+Lambda is the penalty strength selected through cross-validation. It is not a p-value and does not independently indicate which model is best. The comparison of regularized models uses cross-validated classification accuracy, confusion matrices, and the majority-class baseline. Conventional coefficient p-values are not reported for ridge, lasso, or elastic net because the penalized fitting procedure changes the usual inferential properties of the estimates.
+
+```{r}
+get_lambda_results <- function(model) {
+  min_index <- which.min(abs(model$lambda - model$lambda.min))
+  se_index <- which.min(abs(model$lambda - model$lambda.1se))
+
+  data.frame(
+    Lambda_Min = model$lambda.min,
+    CV_Accuracy_at_Lambda_Min = 1 - model$cvm[min_index],
+    Lambda_1SE = model$lambda.1se,
+    CV_Accuracy_at_Lambda_1SE = 1 - model$cvm[se_index]
+  )
+}
+
+get_lambda_results(diabetes_ridge_cv)
+get_lambda_results(diabetes_lasso_cv)
+get_lambda_results(diabetes_elastic_net_cv)
+
+get_lambda_results(hypertension_ridge_cv)
+get_lambda_results(hypertension_lasso_cv)
+get_lambda_results(hypertension_elastic_net_cv)
+```
+
